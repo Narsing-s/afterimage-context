@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Archive, Check, Clock3, Download, KeyRound, LockKeyhole, Pencil, ShieldCheck, Trash2, UnlockKeyhole, Upload, X } from 'lucide-react';
 import { ContextMemory, MemoryState, MemorySensitivity, snoozeMemory } from '../../lib/context-engine';
-import { saveRecovery } from '../../lib/recovery';
+import { purgeRecovery, saveRecovery } from '../../lib/recovery';
 import { clearVaultStorage, enableMemoryVault, getVaultStatus, isVaultUnlocked, loadMemorySnapshot, lockMemoryVault, recoverMemoryVault, saveMemorySnapshot, unlockMemoryVault, rotateVaultPassphrase, configureAutoLock } from '../../lib/encrypted-memory-store';
 
 type Memory = ContextMemory;
@@ -92,7 +92,7 @@ export default function MemoryVault() {
 
   function edit(m:Memory){setEditing(m.id);setDraft({text:m.text,trigger:m.trigger||'',why:m.why||'',sensitivity:m.sensitivity||'balanced'});}
   async function saveEdit(){if(!editing||!draft.text.trim())return;setBusy(true);try{await save(memories.map(m=>m.id===editing?{...m,text:draft.text.trim(),trigger:draft.trigger.trim()||undefined,why:draft.why.trim()||undefined,sensitivity:draft.sensitivity}:m));setEditing(null);setMessage('Memory updated inside the vault.')}catch(e){setMessage(e instanceof Error?e.message:'Unable to save memory.')}finally{setBusy(false)}}
-  async function forgetForever(id:string){saveRecovery(memories,'forget memory');try{await save(memories.filter(m=>m.id!==id));setMessage('Memory forgotten. A local recovery snapshot was created.')}catch(e){setMessage(e instanceof Error?e.message:'Unable to forget memory.')}}
+  async function forgetForever(id:string){try{await save(memories.filter(m=>m.id!==id));purgeRecovery([id]);setMessage('Memory forgotten. Its version history and any matching recovery copy were also purged.')}catch(e){setMessage(e instanceof Error?e.message:'Unable to forget memory.')}}
   async function snooze(id:string){try{await save(memories.map(m=>m.id===id?{...m,snoozedUntil:snoozeMemory(m,30).snoozedUntil}:m));setMessage('Memory quieted for 30 days.')}catch(e){setMessage(e instanceof Error?e.message:'Unable to update memory.')}}
   async function archive(id:string){saveRecovery(memories,'archive or restore memory');try{await save(memories.map(m=>m.id===id?{...m,state:(m.state==='archived'?'active':'archived') as MemoryState}:m));setMessage('Memory state changed.')}catch(e){setMessage(e instanceof Error?e.message:'Unable to update memory.')}}
   function exportAll(){downloadText('afterimage-memories.json',JSON.stringify(memories,null,2));setMessage('Memory export created locally.')}
