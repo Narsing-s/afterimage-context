@@ -1,6 +1,6 @@
 # Afterimage Roadmap
 
-Afterimage is an open exploration of context-memory computing. The roadmap is intentionally experimental.
+Afterimage is an open exploration of context-memory computing. The roadmap is intentionally experimental and privacy-first.
 
 ## Shipped — contextual memory foundation
 
@@ -20,6 +20,10 @@ Afterimage is an open exploration of context-memory computing. The roadmap is in
 - [x] Hybrid retrieval provider abstraction
 - [x] Local Memory Core API foundation
 - [x] Memory governance: cooldowns, migration, sensitive-content detection/scrubbing and integrity hashing
+- [x] Feedback-aware resurfacing score with explicit eligibility filters
+- [x] Resurfacing explanations for importance, confidence, freshness and negative feedback
+- [x] Memory Time Machine domain primitives: point-in-time lookup and field-level version comparison
+- [x] Regression tests for resurfacing eligibility, cooldowns and historical comparisons
 
 ## Next — Memory OS
 
@@ -33,10 +37,11 @@ Afterimage is an open exploration of context-memory computing. The roadmap is in
 - [x] Hybrid lexical + semantic benchmark
 - [x] Synthetic contextual evaluation dataset and CI schema validation
 - [x] Stronger temporal versioning and supersession graph
-- [ ] Evidence-backed confidence explanations
 - [x] Memory deduplication and consolidation UI
-- [ ] Learned anti-annoyance ranking beyond deterministic cooldowns
-- [x] Browser extension production release
+- [x] Safer feedback-aware resurfacing and cooldown policy
+- [ ] Evidence-backed confidence explanations
+- [ ] Persisted, encrypted memory version history and Time Machine UI
+- [ ] Learned anti-annoyance ranking calibrated from opt-in feedback
 - [ ] Accessibility audit
 
 ## Platform
@@ -57,9 +62,10 @@ Afterimage is an open exploration of context-memory computing. The roadmap is in
 - [x] Agent memory read/write permission contract foundation
 - [x] Agent memory read/write enforcement at every integration boundary
 - [x] Memory firewall for AI agents
+- [x] Multi-agent memory namespaces
 - [ ] Provenance-aware AI explanations
 - [ ] Agent evaluation benchmark
-- [x] Multi-agent memory namespaces
+- [ ] Personal Knowledge Twin with explicit user-controlled scope and inspectable evidence
 
 ## Trust and safety
 
@@ -67,11 +73,12 @@ Afterimage is an open exploration of context-memory computing. The roadmap is in
 - [x] Portable schema migration foundation
 - [x] Optional event/payload integrity fingerprints
 - [x] Cryptographic authenticity/signatures for memory events
-- [ ] Recovery history rather than a single snapshot
-- [ ] Export/import migration tests across all future format versions
 - [x] Data minimization and retention controls
 - [x] Threat model and privacy audit
 - [x] Offline-first integration test matrix
+- [ ] Recovery history rather than a single snapshot
+- [ ] Export/import migration tests across all future format versions
+- [ ] End-to-end encrypted sync threat-model and recovery review
 
 ## Research
 

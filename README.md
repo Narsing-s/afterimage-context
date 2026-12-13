@@ -35,10 +35,12 @@ capture → return condition → context → relevance → feedback → resurfac
 - Memory history, supersession tracking and consolidation UI
 - Signed memory-event primitives, retention controls and encrypted sync packages
 - Retrieval benchmark and anti-annoyance ranking
+- **Feedback-aware resurfacing eligibility and ranking** with state, snooze and cooldown checks
+- **Memory Time Machine primitives** for point-in-time version lookup and field-level comparisons
 - GitHub/calendar/document connector interfaces
 - Threat model and integration contract checks
-- **Temporal/provenance primitives** for future desktop, mobile and agent clients
-- **Local API route** at `/api/memory` for search, feedback, consolidation candidates and priorities
+- Temporal/provenance primitives for future desktop, mobile and agent clients
+- Local API route at `/api/memory` for search, feedback, consolidation candidates and priorities
 - No account, ads, feed, streaks, notification spam or silent browsing surveillance
 
 ## Future AI architecture
@@ -65,35 +67,21 @@ The current semantic baseline remains deterministic and local. Optional embeddin
 
 ## Memory Core
 
-The new `lib/memory-core.ts` layer provides:
+The `lib/memory-core.ts` layer provides source/provenance metadata, evidence records, importance levels, explicit feedback, adaptive confidence, memory priority, consolidation candidates, approved consolidation and temporal memory events.
 
-- source/provenance metadata
-- evidence records
-- importance levels
-- explicit feedback and adaptive confidence
-- memory priority
-- consolidation candidates
-- explicitly approved consolidation
-- temporal memory events
+## Resurfacing intelligence
 
-This keeps the core independent from the Next.js UI so future desktop, Android, CLI, MCP and agent clients can reuse it.
+`lib/anti-annoyance.ts` exposes `rankResurfacingCandidates` for explainable scores and `rankForResurfacing` as a backwards-compatible memory-only helper. Ranking excludes archived/outdated memories, active snoozes and memories still inside their sensitivity-aware cooldown. Repeated negative feedback reduces priority; older memories decay rather than receiving an age bonus.
 
-## Hybrid retrieval
+The ranking helper does not replace context matching. A client should require a positive contextual match before presenting a candidate.
 
-`lib/hybrid-retrieval.ts` combines the existing explainable local matcher with an optional semantic retrieval provider. No remote provider is enabled by default.
+## Memory Time Machine primitives
 
-This means Afterimage can evolve toward embeddings without making a privacy or infrastructure dependency mandatory.
+`lib/memory-history.ts` provides version snapshots, point-in-time lookup with `memoryAt`, and field-level comparisons with `compareMemoryVersions`. These are domain primitives; durable encrypted history storage and the user-facing Time Machine remain roadmap work. No existing memory format is changed by this upgrade.
 
 ## Memory Core API
 
-The stateless route `/api/memory` accepts a memory collection supplied by a client and supports:
-
-- `search`
-- `feedback`
-- `consolidation`
-- `priorities`
-
-A future encrypted store can sit behind the same core contracts without forcing today's local-first MVP to change.
+The stateless route `/api/memory` accepts a memory collection supplied by a client and supports search, feedback, consolidation candidates and priorities. A future encrypted store can sit behind the same core contracts without forcing today's local-first MVP to change.
 
 ## Privacy
 
@@ -134,12 +122,10 @@ Useful routes:
 
 ```bash
 npm run build
-node scripts/afterimage-evaluate.mjs
-node scripts/afterimage-storage-check.mjs
-node scripts/afterimage-memory-quality.mjs
-node scripts/afterimage-memory-format-check.mjs
-node scripts/afterimage-memory-health-check.mjs
-node scripts/afterimage-memory-core-check.mjs
+npm run evaluate
+npm run check:integration
+npm run check:benchmark
+npm run check:intelligence
 ```
 
 The CI pipeline also runs the Chromium browser smoke suite.
