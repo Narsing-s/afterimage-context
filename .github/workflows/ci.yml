@@ -16,7 +16,7 @@ jobs:
       - name: Report dependency advisories
         run: |
           npm audit --json > npm-audit.json || true
-          node -e "const report=require('./npm-audit.json'); for (const [name, item] of Object.entries(report.vulnerabilities || {})) console.log(name + ': ' + item.severity + ' (direct: ' + item.isDirect + ', fix: ' + JSON.stringify(item.fixAvailable) + ')'); console.log('Dependency advisories: ' + (report.metadata?.vulnerabilities?.total ?? 0));"
+          node -e "const report=require('./npm-audit.json'); for (const [name, item] of Object.entries(report.vulnerabilities || {})) { console.log(JSON.stringify({name,severity:item.severity,range:item.range,via:item.via,fixAvailable:item.fixAvailable},null,2)); } console.log('Dependency advisories: ' + (report.metadata?.vulnerabilities?.total ?? 0));"
       - run: npm run build
 
   evaluate:
