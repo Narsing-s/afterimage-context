@@ -209,8 +209,12 @@ export async function enableMemoryVault(passphrase: string, snapshot: MemorySnap
   const passKey = await deriveLocalKey(passphrase, salt);
   const recoveryKey = makeRecoveryKey();
   const recoveryCryptoKey = await deriveRecoveryKey(recoveryKey, salt);
-  const encryptedForPassphrase = await encryptSnapshot(snapshot, passKey, saltBase64);
-  const encryptedForRecovery = await encryptSnapshot(snapshot, recoveryCryptoKey, saltBase64);
+  const initialSnapshot = withSnapshotMetadata({
+    ...snapshot,
+    history: reconcileMemoryHistory(snapshot.history ?? [], [], snapshot.memories)
+  });
+  const encryptedForPassphrase = await encryptSnapshot(initialSnapshot, passKey, saltBase64);
+  const encryptedForRecovery = await encryptSnapshot(initialSnapshot, recoveryCryptoKey, saltBase64);
   const metadata: VaultMetadata = { id: 'config', version: 1, enabled: true, salt: saltBase64, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
