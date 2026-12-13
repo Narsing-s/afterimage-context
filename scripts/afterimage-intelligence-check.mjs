@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { rankForResurfacing, rankResurfacingCandidates } from '../lib/anti-annoyance.ts';
-import { appendMemoryVersion, compareMemoryVersions, latestVersion, memoryAt, revertMemory } from '../lib/memory-history.ts';
+import { appendMemoryVersion, compareMemoryVersions, latestVersion, memoryAt, reconcileMemoryHistory, revertMemory } from '../lib/memory-history.ts';
 
 const now = Date.parse('2026-12-13T12:00:00.000Z');
 const base = {
@@ -46,8 +46,22 @@ assert.equal(revertMemory(history2, first.id, 1).text, first.text);
 assert.equal(memoryAt(history2, first.id, '2999-01-01T00:00:00.000Z')?.version, 2);
 assert.equal(memoryAt(history2, first.id, '2000-01-01T00:00:00.000Z'), undefined);
 assert.equal(memoryAt([{ ...history2[0], at: 'not-a-date' }], first.id, '2999-01-01T00:00:00.000Z'), undefined);
+const reconciledCreated = reconcileMemoryHistory([], [], [first], '2026-12-13T12:00:00.000Z');
+assert.equal(reconciledCreated.length, 1, 'first save should create a version');
+assert.equal(reconciledCreated[0].reason, 'created');
+const reconciledUnchanged = reconcileMemoryHistory(reconciledCreated, [first], [first], '2026-12-13T12:01:00.000Z');
+assert.equal(reconciledUnchanged.length, 1, 'unchanged saves should not create duplicate versions');
+const reconciledUpdated = reconcileMemoryHistory(reconciledUnchanged, [first], [changed], '2026-12-13T12:02:00.000Z');
+assert.equal(reconciledUpdated.length, 2, 'changed memories should create a new version');
+assert.equal(reconciledUpdated[1].reason, 'updated');
+const reconciledDeleted = reconcileMemoryHistory(reconciledUpdated, [changed], [], '2026-12-13T12:03:00.000Z');
+assert.equal(reconciledDeleted.length, 0, 'forget/delete must purge every historical copy');
+const recreated = reconcileMemoryHistory(reconciledDeleted, [], [changed], '2026-12-13T12:04:00.000Z');
+assert.equal(recreated.length, 1);
+assert.equal(recreated[0].version, 1, 'a later re-created ID starts a fresh timeline');
+
 const changes = compareMemoryVersions(history2[0], history2[1]);
 assert.deepEqual(changes.map(change => change.field), ['text', 'confidence']);
 assert.throws(() => compareMemoryVersions(history2[0], { ...history2[1], memoryId: 'other' }));
 
-console.log('Afterimage intelligence checks passed: eligibility, cooldowns, malformed input, freshness, ranking explanations, version history and time-travel comparisons.');
+console.log('Afterimage intelligence checks passed: eligibility, cooldowns, malformed input, freshness, ranking explanations, version history, deletion-safe history reconciliation and time-travel comparisons.');

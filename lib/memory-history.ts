@@ -90,3 +90,37 @@ export function supersedeEvents(events: MemoryEvent[], oldIds: string[], newId: 
     metadata: { supersededBy: newId }
   }))];
 }
+
+/**
+ * Reconciles the encrypted version timeline with a new current-memory set.
+ * Removed IDs are purged completely (including every historical snapshot), so
+ * an explicit forget/retention deletion cannot be undone from Time Machine.
+ */
+export function reconcileMemoryHistory(
+  history: MemoryVersion[],
+  previousMemories: MemoryRecord[],
+  nextMemories: MemoryRecord[],
+  at = new Date().toISOString()
+): MemoryVersion[] {
+  const retainedIds = new Set(nextMemories.map(memory => memory.id));
+  const retainedHistory = history.filter(version => retainedIds.has(version.memoryId));
+  const previousById = new Map(previousMemories.map(memory => [memory.id, memory]));
+  const nextHistory = [...retainedHistory];
+
+  for (const memory of nextMemories) {
+    const previous = previousById.get(memory.id);
+    if (previous && JSON.stringify(previous) === JSON.stringify(memory)) continue;
+    const version = nextHistory
+      .filter(entry => entry.memoryId === memory.id)
+      .reduce((max, entry) => Math.max(max, Number.isFinite(entry.version) ? entry.version : 0), 0) + 1;
+    nextHistory.push({
+      id: 'version-' + memory.id + '-' + version,
+      memoryId: memory.id,
+      version,
+      at,
+      snapshot: structuredClone(memory),
+      reason: previous ? 'updated' : 'created'
+    });
+  }
+  return nextHistory;
+}

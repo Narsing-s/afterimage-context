@@ -32,3 +32,20 @@ export function restoreRecovery(): unknown[] | null {
     return snapshot.memories;
   } catch { return null; }
 }
+
+/** Remove forgotten memory IDs from the one-shot local recovery snapshot. */
+export function purgeRecovery(memoriesToForget: string[]) {
+  try {
+    const raw = localStorage.getItem(RECOVERY_KEY);
+    if (!raw) return;
+    const snapshot = JSON.parse(raw) as Snapshot;
+    if (!Array.isArray(snapshot.memories)) { clearRecovery(); return; }
+    const forgotten = new Set(memoriesToForget);
+    const retained = snapshot.memories.filter(memory => {
+      const id = memory && typeof memory === 'object' ? (memory as { id?: unknown }).id : undefined;
+      return typeof id !== 'string' || !forgotten.has(id);
+    });
+    if (retained.length === 0) clearRecovery();
+    else localStorage.setItem(RECOVERY_KEY, JSON.stringify({ ...snapshot, memories: retained }));
+  } catch { clearRecovery(); }
+}
