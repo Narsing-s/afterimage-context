@@ -27,6 +27,15 @@ assert.equal(detail[0].memory.id, 'important', 'important memories should outran
 assert.ok(detail[0].reasons.includes('importance'), 'ranking should explain importance');
 assert.ok(detail[1].reasons.includes('negative-feedback'), 'ranking should expose negative feedback');
 
+const malformed = { ...base, id: 'malformed', confidence: Number.NaN, resurfacedCount: Number.NaN, feedback: { useful: Number.NaN, 'not-useful': -4 } };
+assert.ok(Number.isFinite(rankResurfacingCandidates([malformed], now)[0].score), 'malformed imported counters must not poison ranking');
+
+const oldMemory = { ...base, id: 'old', createdAt: '2020-01-01T00:00:00.000Z' };
+const newMemory = { ...base, id: 'new', createdAt: '2026-12-01T00:00:00.000Z' };
+assert.ok(rankResurfacingCandidates([newMemory, oldMemory], now).find(x => x.memory.id === 'new')!.score >
+  rankResurfacingCandidates([newMemory, oldMemory], now).find(x => x.memory.id === 'old')!.score,
+  'older memories must not receive an age bonus');
+
 const first = { ...base };
 const history = appendMemoryVersion([], first, 'captured');
 const changed = { ...first, text: 'Use the encrypted local backup before upgrades', confidence: 0.95 };
@@ -35,8 +44,9 @@ assert.equal(latestVersion(history2, first.id)?.version, 2);
 assert.equal(revertMemory(history2, first.id, 1).text, first.text);
 assert.equal(memoryAt(history2, first.id, '2999-01-01T00:00:00.000Z')?.version, 2);
 assert.equal(memoryAt(history2, first.id, '2000-01-01T00:00:00.000Z'), undefined);
+assert.equal(memoryAt([{ ...history2[0], at: 'not-a-date' }], first.id, '2999-01-01T00:00:00.000Z'), undefined);
 const changes = compareMemoryVersions(history2[0], history2[1]);
 assert.deepEqual(changes.map(change => change.field), ['text', 'confidence']);
 assert.throws(() => compareMemoryVersions(history2[0], { ...history2[1], memoryId: 'other' }));
 
-console.log('Afterimage intelligence checks passed: eligibility, cooldowns, ranking explanations, version history and time-travel comparisons.');
+console.log('Afterimage intelligence checks passed: eligibility, cooldowns, malformed input, freshness, ranking explanations, version history and time-travel comparisons.');
