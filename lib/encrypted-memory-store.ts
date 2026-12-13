@@ -1,5 +1,6 @@
 import type { MemoryEvent, MemoryRecord } from './memory-core';
 import { migrateMemoryEnvelope, type MemoryEnvelope, MEMORY_FORMAT_VERSION } from './memory-governance';
+import { reconcileMemoryHistory } from './memory-history';
 
 export const AFTERIMAGE_DB_NAME = 'afterimage-memory';
 export const AFTERIMAGE_DB_VERSION = 2;
@@ -91,17 +92,29 @@ function withSnapshotMetadata(envelope: MemoryEnvelope, updatedAt = new Date().t
   return { ...envelope, id: 'current', updatedAt };
 }
 
-export async function saveMemorySnapshot(memories: MemoryRecord[], events: MemoryEvent[] = []): Promise<MemorySnapshot> {
+export async function saveMemorySnapshot(memories: MemoryRecord[], events?: MemoryEvent[]): Promise<MemorySnapshot> {
+  const metadata = await readVaultMetadata();
+  if (metadata?.enabled && !unlockedKey) throw new Error('Memory Vault is locked.');
+
+  // The timeline lives inside the same envelope as the memories, so an enabled
+  // vault encrypts current and historical content together with the same key.
+  const previous = await loadMemorySnapshot();
+  const history = reconcileMemoryHistory(
+    previous?.history ?? [],
+    previous?.memories ?? [],
+    memories
+  );
   const snapshot = withSnapshotMetadata({
     formatVersion: MEMORY_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     memories,
-    events,
+    events: events ?? previous?.events ?? [],
+    history,
+    signatures: previous?.signatures ?? {}
   });
-  const metadata = await readVaultMetadata();
+
   if (metadata?.enabled) {
-    if (!unlockedKey) throw new Error('Memory Vault is locked.');
-    const payload = await encryptSnapshot(snapshot, unlockedKey, metadata.salt);
+    const payload = await encryptSnapshot(snapshot, unlockedKey!, metadata.salt);
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
@@ -112,6 +125,7 @@ export async function saveMemorySnapshot(memories: MemoryRecord[], events: Memor
     db.close();
     return snapshot;
   }
+
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
