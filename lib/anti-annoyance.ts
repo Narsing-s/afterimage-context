@@ -5,7 +5,7 @@ export type ResurfacingReason =
   | 'useful-feedback'
   | 'confidence'
   | 'freshness'
-  | 'quiet-period'
+  | 'cooldown-respected'
   | 'negative-feedback'
   | 'too-frequent-feedback';
 
@@ -13,7 +13,6 @@ export type ResurfacingCandidate = {
   memory: MemoryRecord;
   score: number;
   reasons: ResurfacingReason[];
-  nextEligibleAt?: string;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -26,7 +25,11 @@ function timestamp(value?: string): number | null {
 }
 
 function clamp(value: number, min = 0, max = 1): number {
-  return Math.max(min, Math.min(max, value));
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : min;
+}
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
 }
 
 /**
@@ -46,21 +49,26 @@ export function rankResurfacingCandidates(
     const snoozedUntil = timestamp(memory.snoozedUntil);
     if (snoozedUntil !== null && snoozedUntil > now) continue;
 
-    const sensitivity = memory.sensitivity ?? 'balanced';
+    const sensitivity = memory.sensitivity === 'quiet' || memory.sensitivity === 'eager'
+      ? memory.sensitivity
+      : 'balanced';
+    const tooFrequent = count(memory.feedback?.['too-frequent']);
     const baseCooldown = sensitivity === 'quiet' ? 7 * DAY : sensitivity === 'eager' ? 12 * HOUR : 2 * DAY;
-    const tooFrequent = memory.feedback?.['too-frequent'] ?? 0;
     const cooldown = Math.min(30 * DAY, baseCooldown * (1 + Math.min(4, tooFrequent)));
     const resurfacedAt = timestamp(memory.resurfacedAt);
     if (resurfacedAt !== null && now - resurfacedAt < cooldown) continue;
 
     const reasons: ResurfacingReason[] = [];
     const confidence = clamp(memory.confidence ?? 0.7);
-    const importance = ({ low: 0.04, normal: 0.10, important: 0.18, critical: 0.24 } as const)[memory.importance ?? 'normal'];
-    const useful = Math.min(0.18, (memory.feedback?.useful ?? 0) * 0.04 + (memory.feedback?.important ?? 0) * 0.05);
-    const negativeCount = (memory.feedback?.['not-useful'] ?? 0) + (memory.feedback?.['wrong-context'] ?? 0);
+    const importance = ({
+      low: 0.04, normal: 0.10, important: 0.18, critical: 0.24
+    } as const)[memory.importance === 'low' || memory.importance === 'important' || memory.importance === 'critical'
+      ? memory.importance : 'normal'];
+    const useful = Math.min(0.18, count(memory.feedback?.useful) * 0.04 + count(memory.feedback?.important) * 0.05);
+    const negativeCount = count(memory.feedback?.['not-useful']) + count(memory.feedback?.['wrong-context']);
     const negativePenalty = Math.min(0.35, negativeCount * 0.08);
-    const outdatedPenalty = Math.min(0.3, (memory.feedback?.outdated ?? 0) * 0.12);
-    const frequencyPenalty = Math.min(0.25, (memory.resurfacedCount ?? 0) * 0.025);
+    const outdatedPenalty = Math.min(0.3, count(memory.feedback?.outdated) * 0.12);
+    const frequencyPenalty = Math.min(0.25, count(memory.resurfacedCount) * 0.025);
     const tooFrequentPenalty = Math.min(0.3, tooFrequent * 0.1);
     const createdAt = timestamp(memory.createdAt);
     const ageDays = createdAt === null ? 0 : Math.max(0, (now - createdAt) / DAY);
@@ -72,7 +80,7 @@ export function rankResurfacingCandidates(
     if (freshness >= 0.04) reasons.push('freshness');
     if (negativePenalty > 0 || outdatedPenalty > 0) reasons.push('negative-feedback');
     if (tooFrequent > 0) reasons.push('too-frequent-feedback');
-    if (resurfacedAt !== null) reasons.push('quiet-period');
+    if (resurfacedAt !== null) reasons.push('cooldown-respected');
 
     const sensitivityBoost = sensitivity === 'eager' ? 0.03 : sensitivity === 'quiet' ? -0.03 : 0;
     const score = clamp(
