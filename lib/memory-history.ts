@@ -20,9 +20,9 @@ const TRACKED_FIELDS: Array<keyof MemoryRecord> = [
   'importance', 'tags', 'namespace'
 ];
 
-function safeTime(value: string): number {
+function safeTime(value: string): number | null {
   const parsed = new Date(value).getTime();
-  return Number.isFinite(parsed) ? parsed : 0;
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export function appendMemoryVersion(
@@ -52,16 +52,20 @@ export function revertMemory(history: MemoryVersion[], id: string, version: numb
   return structuredClone(entry.snapshot);
 }
 
-/** Returns the last recorded snapshot at or before a point in time. */
+/** Returns the last valid recorded snapshot at or before a point in time. */
 export function memoryAt(
   history: MemoryVersion[],
   memoryId: string,
   at: string | number
 ): MemoryVersion | undefined {
   const target = typeof at === 'number' ? at : safeTime(at);
+  if (target === null || !Number.isFinite(target)) return undefined;
   return history
-    .filter(entry => entry.memoryId === memoryId && safeTime(entry.at) <= target)
-    .sort((a, b) => safeTime(b.at) - safeTime(a.at) || b.version - a.version)[0];
+    .filter(entry => {
+      const recordedAt = safeTime(entry.at);
+      return entry.memoryId === memoryId && recordedAt !== null && recordedAt <= target;
+    })
+    .sort((a, b) => (safeTime(b.at) ?? 0) - (safeTime(a.at) ?? 0) || b.version - a.version)[0];
 }
 
 /** Describes field-level differences without mutating either historical snapshot. */
