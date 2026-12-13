@@ -52,6 +52,8 @@ jobs:
         run: node scripts/afterimage-integration-check.mjs
       - name: Check retrieval benchmark dataset
         run: node scripts/afterimage-retrieval-benchmark-check.mjs
+      - name: Check memory intelligence behavior
+        run: npm run check:intelligence
 
   e2e:
     runs-on: ubuntu-latest
