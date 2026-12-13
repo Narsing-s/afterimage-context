@@ -8,9 +8,10 @@
     "start": "next start",
     "evaluate": "node scripts/afterimage-evaluate.mjs",
     "check:firewall": "node scripts/afterimage-memory-firewall-check.mjs",
-    "check:all": "npm run build && npm run evaluate && npm run check:firewall && npm run check:integration && npm run check:benchmark",
+    "check:all": "npm run build && npm run evaluate && npm run check:firewall && npm run check:integration && npm run check:benchmark && npm run check:intelligence",
     "check:integration": "node scripts/afterimage-integration-check.mjs",
-    "check:benchmark": "node scripts/afterimage-retrieval-benchmark-check.mjs"
+    "check:benchmark": "node scripts/afterimage-retrieval-benchmark-check.mjs",
+    "check:intelligence": "node --experimental-strip-types scripts/afterimage-intelligence-check.mjs"
   },
   "dependencies": {
     "next": "15.5.24",
