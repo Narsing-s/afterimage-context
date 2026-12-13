@@ -104,13 +104,18 @@ export async function saveMemorySnapshot(memories: MemoryRecord[], events?: Memo
     previous?.memories ?? [],
     memories
   );
+  const retainedIds = new Set(memories.map(memory => memory.id));
+  const safeEvents = (events ?? previous?.events ?? []).filter(event => retainedIds.has(event.memoryId));
+  const safeSignatures = Object.fromEntries(
+    Object.entries(previous?.signatures ?? {}).filter(([memoryId]) => retainedIds.has(memoryId))
+  );
   const snapshot = withSnapshotMetadata({
     formatVersion: MEMORY_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     memories,
-    events: events ?? previous?.events ?? [],
+    events: safeEvents,
     history,
-    signatures: previous?.signatures ?? {}
+    signatures: safeSignatures
   });
 
   if (metadata?.enabled) {
