@@ -32,9 +32,10 @@ assert.ok(Number.isFinite(rankResurfacingCandidates([malformed], now)[0].score),
 
 const oldMemory = { ...base, id: 'old', createdAt: '2020-01-01T00:00:00.000Z' };
 const newMemory = { ...base, id: 'new', createdAt: '2026-12-01T00:00:00.000Z' };
-assert.ok(rankResurfacingCandidates([newMemory, oldMemory], now).find(x => x.memory.id === 'new')!.score >
-  rankResurfacingCandidates([newMemory, oldMemory], now).find(x => x.memory.id === 'old')!.score,
-  'older memories must not receive an age bonus');
+const freshnessRanking = rankResurfacingCandidates([newMemory, oldMemory], now);
+const newScore = freshnessRanking.find(x => x.memory.id === 'new')?.score ?? -1;
+const oldScore = freshnessRanking.find(x => x.memory.id === 'old')?.score ?? -1;
+assert.ok(newScore > oldScore, 'older memories must not receive an age bonus');
 
 const first = { ...base };
 const history = appendMemoryVersion([], first, 'captured');
